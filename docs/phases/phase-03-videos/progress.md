@@ -1,29 +1,35 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 2/4 completed
+**Status:** completed
+**SIs:** 4/4 completed
 
 ### SI-03.1 — Infraestrutura e configuração
 - **Status:** completed
-- **Tests:** `docker compose config --quiet`, PostgreSQL pronto, Redis `PONG` com AOF e `noeviction`, MinIO com bucket privado. O Compose completo subiu e exportou OpenAPI no [GitHub Actions](https://github.com/evandrolima7/mba-ia-greenfield-project/actions/runs/50661468944).
+- **Tests:** `docker compose config --quiet` e Compose completo no GitHub Actions, com schema aplicado, bucket privado, Redis saudável, API e worker ativos. Exportação do OpenAPI aprovada.
 - **Observations:**
-  - A branch `dev` do fork foi avançada para a base da Fase 02 disponível em `upstream/main` antes de iniciar a Fase 03.
-  - A instalação inicial do baseline no Docker foi interrompida por falta de espaço físico no volume do Windows.
+  - A branch `dev` do fork foi avançada para a base da Fase 02 disponível em `upstream/main` antes do trabalho na branch de feature.
+  - A instalação inicial local foi interrompida por falta de espaço físico no volume do Windows. A validação completa usou a mesma stack Compose em um runner Linux.
 
 ### SI-03.2 — Modelo e upload multipart
 - **Status:** completed
-- **Tests:** 151 testes unitários e de integração aprovados no [GitHub Actions](https://github.com/evandrolima7/mba-ia-greenfield-project/actions/runs/50661468944). A migration de vídeos aplica e reverte em um banco de testes descartável.
+- **Tests:** 151 testes unitários e de integração aprovados em 26 suítes. A migration de vídeos aplica e reverte em banco descartável. A integração cobre duas partes reais no MinIO, dono do canal, recuperação de uma montagem anterior e confirmação concorrente.
 - **Observations:**
-  - O teste de integração cobre duas partes reais no MinIO e a confirmação concorrente. O limite de 10 GiB é exercitado no cadastro e na assinatura das 160 partes.
-  - A primeira execução deixou exposto um problema do teste antigo de migrations com o enum de autenticação em um banco já migrado. A execução em banco descartável removeu essa dependência.
+  - A primeira execução expôs a dependência do teste antigo de migrations de um banco sem o enum de autenticação. O teste passou a criar e destruir um banco descartável.
+  - O limite é exercitado no cadastro, na assinatura das 160 partes e no envio integral da execução dedicada.
 
 ### SI-03.3 — Fila e processamento
-- **Status:** pending
-- **Tests:** unitários de metadados aprovados. E2E do consumo e processamento em nova execução.
+- **Status:** completed
+- **Tests:** unitários de metadados e e2e com BullMQ, Redis, FFmpeg e PostgreSQL reais. O worker persistiu `ready`, duração, dimensões e JPEG para mídia válida, e `error` para mídia inválida.
 - **Observations:**
-  - O primeiro E2E do worker confirmou que o BullMQ 6 precisa do cliente ioredis instalado separadamente ao receber opções de conexão. A implementação fixa ioredis 5.11.1, compatível com TypeORM, e aguarda a conexão antes de iniciar o processamento.
+  - O BullMQ 6 carrega o ioredis como peer opcional. A implementação fixa ioredis 5.11.1, compatível com o TypeORM, e aguarda a conexão antes de iniciar o consumo.
 
 ### SI-03.4 — Entrega do vídeo e fechamento
-- **Status:** pending
-- **Tests:** e2e de Range, download, thumbnail e autorização adicionados; Definition of Done pendente.
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 55 testes e2e aprovados em quatro suítes, incluindo JWT, propriedade, streaming HTTP 206, download do original e leitura da thumbnail. `npx tsc --noEmit` saiu com código 0. `npm run lint` saiu com código 0 e um aviso em um teste herdado.
+- **Observations:**
+  - A execução dedicada enviou 160 partes de 64 MiB ao MinIO, montou e processou um MP4 sintético de 10.737.418.240 bytes e obteve HTTP 206 na leitura dos últimos 64 bytes. O caso de teste durou 96,5 s no runner.
+  - A fundação do Codex e o OpenAPI exportado acompanham o código.
+
+## Evidência da Definition of Done
+
+[GitHub Actions — Compose, 151 testes unitários e de integração, 55 e2e, TypeScript, lint e ensaio integral de 10 GiB](https://github.com/evandrolima7/mba-ia-greenfield-project/actions/runs/50663119865).
