@@ -9,6 +9,7 @@ import {
   HeadObjectCommand,
   ListPartsCommand,
   PutObjectCommand,
+  S3Client,
   S3ServiceException,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
@@ -21,8 +22,8 @@ import { VideoException } from '../video.exception';
 
 @Injectable()
 export class VideoStorage implements OnApplicationShutdown {
-  private readonly internal;
-  private readonly external;
+  private readonly internal: S3Client;
+  private readonly external: S3Client;
 
   constructor(
     @Inject(videoConfig.KEY)

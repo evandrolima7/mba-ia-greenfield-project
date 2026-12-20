@@ -17,11 +17,6 @@ describe('ValidationExceptionFilter', () => {
         getResponse: () => ({ status: mockStatus }),
         getRequest: () => ({ url: '/test', method: 'POST' }),
       }),
-      getArgs: () => [],
-      getArgByIndex: () => null,
-      switchToRpc: () => ({}) as any,
-      switchToWs: () => ({}) as any,
-      getType: () => 'http',
     } as unknown as ArgumentsHost;
   });
 

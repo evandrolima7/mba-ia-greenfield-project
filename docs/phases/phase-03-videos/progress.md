@@ -1,25 +1,27 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 0/4 completed
+**SIs:** 2/4 completed
 
 ### SI-03.1 — Infraestrutura e configuração
-- **Status:** pending
-- **Tests:** `docker compose config --quiet`, PostgreSQL pronto, Redis `PONG` com AOF e `noeviction`, MinIO com bucket privado. A verificação da inicialização completa ainda está em andamento.
+- **Status:** completed
+- **Tests:** `docker compose config --quiet`, PostgreSQL pronto, Redis `PONG` com AOF e `noeviction`, MinIO com bucket privado. O Compose completo subiu e exportou OpenAPI no [GitHub Actions](https://github.com/evandrolima7/mba-ia-greenfield-project/actions/runs/50661468944).
 - **Observations:**
   - A branch `dev` do fork foi avançada para a base da Fase 02 disponível em `upstream/main` antes de iniciar a Fase 03.
   - A instalação inicial do baseline no Docker foi interrompida por falta de espaço físico no volume do Windows.
 
 ### SI-03.2 — Modelo e upload multipart
-- **Status:** pending
-- **Tests:** migration executada e revertida em transação descartável no PostgreSQL 17. Limite de 10 GiB, 160 partes e tamanho da última parte verificados. Suíte de integração NestJS pendente.
+- **Status:** completed
+- **Tests:** 151 testes unitários e de integração aprovados no [GitHub Actions](https://github.com/evandrolima7/mba-ia-greenfield-project/actions/runs/50661468944). A migration de vídeos aplica e reverte em um banco de testes descartável.
 - **Observations:**
-  - O teste de integração cobre duas partes reais no MinIO e a confirmação concorrente. O limite de 10 GiB é exercitado no cadastro e na assinatura das 160 partes. Uma transferência física de 10 GiB exige espaço para o original e para o arquivo temporário do worker.
+  - O teste de integração cobre duas partes reais no MinIO e a confirmação concorrente. O limite de 10 GiB é exercitado no cadastro e na assinatura das 160 partes.
+  - A primeira execução deixou exposto um problema do teste antigo de migrations com o enum de autenticação em um banco já migrado. A execução em banco descartável removeu essa dependência.
 
 ### SI-03.3 — Fila e processamento
 - **Status:** pending
-- **Tests:** testes de metadados e pipeline real adicionados; execução da suíte pendente.
-- **Observations:** none
+- **Tests:** unitários de metadados aprovados. E2E do consumo e processamento em nova execução.
+- **Observations:**
+  - O primeiro E2E do worker confirmou que o BullMQ 6 precisa do cliente ioredis instalado separadamente ao receber opções de conexão. A implementação fixa ioredis 5.11.1, compatível com TypeORM, e aguarda a conexão antes de iniciar o processamento.
 
 ### SI-03.4 — Entrega do vídeo e fechamento
 - **Status:** pending
