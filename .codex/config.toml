@@ -1,0 +1,7 @@
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+# Processo no host. Use o PostgreSQL de desenvolvimento publicado pelo Compose.
+[mcp_servers.postgres]
+command = "npx"
+args = ["--yes", "@modelcontextprotocol/server-postgres@0.6.2", "postgresql://streamtube:streamtube@127.0.0.1:55432/streamtube"]
