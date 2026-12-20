@@ -10,3 +10,7 @@ Este monorepo reúne a API NestJS em `nestjs-project/`, o frontend Next.js em `n
 - Use Git Flow. Crie branches `feature/*` a partir de `dev` e integre de volta em `dev`. Reserve `main` para releases.
 - Execute serviços e testes em containers. Use nomes do Compose para conexões entre serviços. Mantenha mudanças no escopo da fase.
 - A Definition of Done exige testes relevantes (unitários, integração e e2e), suíte completa, TypeScript com `npx tsc --noEmit` e `npm run lint`.
+
+## Vídeos
+
+A Fase 03 está em [docs/phases/phase-03-videos/](docs/phases/phase-03-videos/). A API autoriza o upload multipart direto no MinIO. O PostgreSQL guarda o vídeo e a intenção de processamento. O worker usa BullMQ/Redis e FFmpeg e gera a thumbnail. A reprodução e o download saem do storage por URL temporária, sob autorização do dono.

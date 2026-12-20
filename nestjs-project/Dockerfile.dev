@@ -1,9 +1,23 @@
-FROM node:25.6.0-slim
-
-RUN apt update && apt install -y procps curl
+FROM node:25.6.0-bookworm-slim AS base
 
 WORKDIR /home/node/app
+RUN chown node:node /home/node/app
 
+FROM base AS media
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends 'ffmpeg=7:5.1.*' \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS api
 USER node
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
-CMD [ "tail", "-f", "/dev/null" ] 
+COPY --chown=node:node . .
+RUN npm run build
+
+CMD ["npm", "run", "start:prod"]
+
+FROM media AS worker
+COPY --from=api --chown=node:node /home/node/app ./
+USER node

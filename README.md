@@ -43,34 +43,24 @@ O projeto é um monorepo baseado em containers Docker. Cada subprojeto sobe sua 
 
 - **Frontend** (Next.js 16, App Router + React Server Components) — interface da plataforma. Segue o **modelo BFF**: o navegador nunca chama a API NestJS diretamente; todo tráfego passa por Route Handlers same-origin em `app/api/**`, que fazem proxy server-side para a API.
 - **API** (NestJS 11) — regras de negócio, autenticação (JWT + refresh token rotation), envio de e-mails e acesso ao banco.
-- **Database** (PostgreSQL 17) — usuários, canais e tokens de autenticação.
+- **Database** (PostgreSQL 17) — usuários, canais, tokens e vídeos.
 - **Email Service** (Mailpit) — captura os e-mails transacionais (confirmação de conta e recuperação de senha) em uma UI local.
-- **Video Worker** (FFmpeg) — processamento de vídeos *(planejado — Fase 03)*.
-- **Object Storage** (S3/MinIO) — arquivos de vídeo e thumbnails *(planejado — Fase 03)*.
-- **Message Queue** — fila de processamento de vídeos *(planejado — Fase 03)*.
+- **Video Worker** (FFmpeg) — metadados, duração e thumbnail.
+- **Object Storage** (S3/MinIO) — originais e thumbnails em bucket privado.
+- **Message Queue** (BullMQ/Redis) — fila de processamento de vídeos com retries.
 
 O diagrama de arquitetura completo (C4) está em `docs/diagrams/software-arch.mermaid`.
 
 ## 🚀 Como rodar
 
-Os dois subprojetos têm stacks Docker **separadas**. Suba primeiro o backend, rode as migrations e depois o frontend.
+Os dois subprojetos têm stacks Docker separadas. Suba primeiro o backend. O serviço `setup` aplica as migrations e cria o bucket antes da API e do worker.
 
-### 1. Backend (NestJS + PostgreSQL + Mailpit)
+### 1. Backend
 
 ```bash
 cd nestjs-project
 
-# Sobe API, banco e Mailpit
-docker compose up -d
-
-# Instala dependências (apenas na primeira vez)
-docker compose exec nestjs-api npm install
-
-# Cria o schema do banco (obrigatório — synchronize está desabilitado)
-docker compose exec nestjs-api npm run migration:run
-
-# Sobe o servidor de desenvolvimento em watch mode
-docker compose exec -d nestjs-api npm run start:dev
+docker compose up -d --build --wait
 ```
 
 Serviços disponíveis:
@@ -78,8 +68,9 @@ Serviços disponíveis:
 | Serviço | URL / Porta |
 |---------|-------------|
 | API NestJS | http://localhost:3000 |
-| PostgreSQL | `localhost:5432` (db/user/senha: `streamtube`) |
+| PostgreSQL | `localhost:55432` (db/user/senha: `streamtube`) |
 | Mailpit (UI de e-mails) | http://localhost:8025 |
+| MinIO (endpoint S3) | http://localhost:9000 |
 | Swagger (opcional) | http://localhost:3000/api/docs — habilite com `SWAGGER_ENABLED=true` |
 
 ### 2. Frontend (Next.js)
@@ -105,9 +96,10 @@ A aplicação ficará disponível em **http://localhost:3001**.
 
 ```bash
 cd nestjs-project
-docker compose exec nestjs-api npm test               # unitários + integração
-docker compose exec nestjs-api npm run test:e2e       # end-to-end (HTTP via supertest)
-docker compose exec nestjs-api npm run test:cov       # cobertura
+docker compose exec -T nestjs-api npm test -- --runInBand
+docker compose exec -T video-worker npm run test:e2e -- --runInBand
+docker compose exec -T nestjs-api npx tsc --noEmit
+docker compose exec -T nestjs-api npm run lint
 ```
 
 Sufixos: `*.spec.ts` (unitário), `*.integration-spec.ts` (integração com banco real), `*.e2e-spec.ts` (end-to-end). Testes de integração/e2e rodam com `--runInBand`.
@@ -150,6 +142,12 @@ Telas e Route Handlers BFF (`next-frontend`):
 - `app/api/auth/{signup,login,logout,forgot-password}` — proxy same-origin para a API.
 
 Segurança: senhas com **Argon2**, **JWT** com `JwtAuthGuard` global (opt-out via `@Public()`), **rotação de refresh token** com detecção de reuso, **rate limiting** (`ThrottlerGuard`) nos endpoints de auth, e sessão no navegador via **iron-session** (cookies HTTP-only).
+
+### Upload e processamento de vídeos (Fase 03)
+
+Com um token JWT do dono do canal, crie um rascunho em `POST /videos` com `title`, `contentType` e `sizeBytes`. A resposta indica o ID, o número de partes e o tamanho de 64 MiB das partes completas. Para cada grupo de partes, envie `{ "partNumbers": [1, 2] }` para `POST /videos/:id/upload/parts` e faça PUT de cada trecho diretamente na URL assinada, com o tamanho indicado. Depois chame `POST /videos/:id/upload/complete` e consulte `GET /videos/:id`.
+
+Quando o status for `ready`, o dono pode seguir os redirecionamentos de `GET /videos/:id/stream`, `/download` e `/thumbnail`. Encaminhe o cabeçalho `Range` ao storage para receber `206 Partial Content`. Consulte [o contrato e o plano](docs/phases/phase-03-videos/phase-03-videos.md).
 
 ## 🛠️ Estrutura do Projeto
 
