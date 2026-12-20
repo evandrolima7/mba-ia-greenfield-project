@@ -13,7 +13,7 @@ Entregar a API, o worker de mídia e a infraestrutura necessários para receber 
 
 ### SI-03.1 — Infraestrutura e configuração
 
-- **Technical actions** — fixe AWS SDK e BullMQ no manifesto e lockfile. Adicione config Joi e endpoints separados de S3 interno e de assinatura. Adicione MinIO, Redis persistente e inicialização do bucket privado ao Compose. Prepare imagens Node e FFmpeg e configure a startup para executar migrations antes da API e do worker.
+- **Technical actions** — fixe AWS SDK, BullMQ e ioredis no manifesto e lockfile. Adicione config Joi e endpoints separados de S3 interno e de assinatura. Adicione MinIO, Redis persistente e inicialização do bucket privado ao Compose. Prepare imagens Node e FFmpeg e configure a startup para executar migrations antes da API e do worker.
 - **Acceptance criteria** — Compose válido, PostgreSQL e Redis prontos, MinIO acessível e bucket privado, API sobe após inicialização; TypeScript compila.
 - **Decisões** — TD-01, TD-02, TD-03.
 

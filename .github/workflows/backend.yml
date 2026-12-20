@@ -37,11 +37,11 @@ jobs:
       - name: Unit and integration tests
         timeout-minutes: 4
         run: docker compose exec -T nestjs-api npm test -- --runInBand --detectOpenHandles
+      - run: docker compose exec -T nestjs-api npx tsc --noEmit
+      - run: docker compose exec -T nestjs-api npm run lint
       - name: End-to-end tests
         timeout-minutes: 4
         run: docker compose exec -T video-worker npm run test:e2e -- --runInBand --detectOpenHandles
-      - run: docker compose exec -T nestjs-api npx tsc --noEmit
-      - run: docker compose exec -T nestjs-api npm run lint
       - name: Test full-size video
         if: inputs.validate_large_video || (github.event_name == 'push' && contains(github.event.head_commit.message, '[10 GiB]'))
         run: |

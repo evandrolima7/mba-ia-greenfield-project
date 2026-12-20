@@ -35,7 +35,7 @@ export class VideoJobs implements OnModuleDestroy {
     private readonly processor: VideoProcessor,
   ) {}
 
-  start(): void {
+  async start(): Promise<void> {
     const connection = {
       host: this.config.redisHost,
       port: this.config.redisPort,
@@ -48,13 +48,16 @@ export class VideoJobs implements OnModuleDestroy {
       },
     });
     this.queue = queue;
+    queue.on('error', (error) => this.logger.error(error.message));
+    await queue.waitUntilReady();
+
     this.worker = new Worker<VideoJob, void, typeof JOB_NAME>(
       QUEUE_NAME,
       (job) => this.processor.process(job.data.videoId),
       { connection, concurrency: 1 },
     );
-    queue.on('error', (error) => this.logger.error(error.message));
     this.worker.on('error', (error) => this.logger.error(error.message));
+    await this.worker.waitUntilReady();
     this.schedule(queue);
     this.logger.log(`Consuming ${QUEUE_NAME}`);
   }

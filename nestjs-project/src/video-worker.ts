@@ -5,7 +5,12 @@ import { VideoJobs } from './videos/worker/video-jobs.service';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule);
   app.enableShutdownHooks();
-  app.get(VideoJobs).start();
+  try {
+    await app.get(VideoJobs).start();
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
 }
 
 void bootstrap().catch((error: unknown) => {
