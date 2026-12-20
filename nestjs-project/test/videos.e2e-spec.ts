@@ -26,6 +26,7 @@ import { createS3Client } from '../src/videos/storage/s3-client';
 import { VideoStorage } from '../src/videos/storage/video-storage.service';
 import {
   MAX_VIDEO_SIZE,
+  VIDEO_PART_SIZE,
   VideoErrorCode,
   VideoStatus,
 } from '../src/videos/video.constants';
@@ -155,8 +156,8 @@ describe('Videos API and Compose worker', () => {
       .expect(200);
   }
 
-  async function terminal(id: string): Promise<Video> {
-    const deadline = Date.now() + 25_000;
+  async function terminal(id: string, timeoutMs = 25_000): Promise<Video> {
+    const deadline = Date.now() + timeoutMs;
     do {
       const video = await db.getRepository(Video).findOneByOrFail({ id });
       if (
@@ -297,4 +298,67 @@ describe('Videos API and Compose worker', () => {
       thumbnailKey: null,
     });
   }, 40_000);
+
+  const testLargeVideo =
+    process.env.STREAMTUBE_TEST_10_GIB === '1' ? it : it.skip;
+
+  testLargeVideo(
+    'transfers and processes a complete 10 GiB MP4',
+    async () => {
+      const contents = await sample();
+      const first = new Uint8Array(VIDEO_PART_SIZE);
+      first.set(contents);
+      // A top-level MP4 free box pads the valid sample without allocating 10 GiB of RAM.
+      const free = new DataView(first.buffer, contents.length, 16);
+      free.setUint32(0, 1);
+      first.set(Buffer.from('free'), contents.length + 4);
+      free.setBigUint64(8, BigInt(MAX_VIDEO_SIZE - contents.length));
+      const padding = new Uint8Array(VIDEO_PART_SIZE);
+
+      const video = await register(MAX_VIDEO_SIZE);
+      const partNumbers = Array.from({ length: 160 }, (_, index) => index + 1);
+      const urls = await request(server)
+        .post(`/videos/${video.id}/upload/parts`)
+        .auth(owner, { type: 'bearer' })
+        .send({ partNumbers })
+        .expect(200);
+      const { parts } = urls.body as SignedVideoPartsDto;
+      expect(parts).toHaveLength(partNumbers.length);
+      for (let index = 0; index < parts.length; index += 4) {
+        await Promise.all(
+          parts.slice(index, index + 4).map(async ({ url, partNumber }) => {
+            const response = await fetch(url, {
+              method: 'PUT',
+              body: partNumber === 1 ? first : padding,
+              signal: AbortSignal.timeout(120_000),
+            });
+            expect(response.status).toBe(200);
+            await response.body?.cancel();
+          }),
+        );
+      }
+
+      await request(server)
+        .post(`/videos/${video.id}/upload/complete`)
+        .auth(owner, { type: 'bearer' })
+        .expect(200);
+      expect((await terminal(video.id, 480_000)).status).toBe(
+        VideoStatus.Ready,
+      );
+
+      const stream = await request(server)
+        .get(`/videos/${video.id}/stream`)
+        .auth(owner, { type: 'bearer' })
+        .expect(307);
+      const response = await fetch(stream.get('Location')!, {
+        headers: { Range: 'bytes=-64' },
+      });
+      expect(response.status).toBe(206);
+      expect(response.headers.get('content-range')).toBe(
+        `bytes ${MAX_VIDEO_SIZE - 64}-${MAX_VIDEO_SIZE - 1}/${MAX_VIDEO_SIZE}`,
+      );
+      expect((await response.arrayBuffer()).byteLength).toBe(64);
+    },
+    900_000,
+  );
 });

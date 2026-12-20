@@ -1,4 +1,5 @@
-import { DataSource } from 'typeorm';
+import { randomUUID } from 'node:crypto';
+import type { DataSource } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 import { Channel } from '../channels/entities/channel.entity';
 import { RefreshToken } from '../auth/entities/refresh-token.entity';
@@ -17,12 +18,20 @@ const MANAGED_TABLES = [
 ];
 
 describe('Database migrations (integration)', () => {
+  const database = `streamtube_migrations_${randomUUID().replace(/-/g, '')}`;
+  let admin: DataSource;
   let dataSource: DataSource;
+  let databaseCreated = false;
 
   beforeAll(async () => {
+    admin = createTestDataSource([], { synchronize: false });
+    await admin.initialize();
+    await admin.query(`CREATE DATABASE "${database}"`);
+    databaseCreated = true;
     dataSource = createTestDataSource(
       [User, Channel, RefreshToken, VerificationToken],
       {
+        database,
         synchronize: false,
         migrations: [
           CreateUsersAndChannels1775687773260,
@@ -33,18 +42,16 @@ describe('Database migrations (integration)', () => {
     );
 
     await dataSource.initialize();
-
-    for (const table of [...MANAGED_TABLES, 'migrations']) {
-      await dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`);
-    }
-    await dataSource.query('DROP TYPE IF EXISTS videos_status_enum');
   });
 
   afterAll(async () => {
-    // The second test undoes the video migration.
-    // Re-apply so the shared DB is fully migrated when subsequent suites run.
-    await dataSource.runMigrations();
-    await dataSource.destroy();
+    if (!admin?.isInitialized) return;
+    try {
+      if (dataSource?.isInitialized) await dataSource.destroy();
+      if (databaseCreated) await admin.query(`DROP DATABASE "${database}"`);
+    } finally {
+      await admin.destroy();
+    }
   });
 
   it('should apply all migrations and create the five tables', async () => {

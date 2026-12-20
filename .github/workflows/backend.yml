@@ -2,6 +2,11 @@ name: Backend
 
 on:
   workflow_dispatch:
+    inputs:
+      validate_large_video:
+        description: "Executar upload e processamento de 10 GiB"
+        type: boolean
+        default: false
   push:
     branches: [dev, "feature/**"]
     paths: ["nestjs-project/**", ".github/workflows/backend.yml"]
@@ -15,7 +20,7 @@ permissions:
 jobs:
   docker:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: nestjs-project
@@ -29,9 +34,23 @@ jobs:
         with:
           name: backend-openapi
           path: nestjs-project/openapi.json
-      - run: docker compose exec -T nestjs-api npm test -- --runInBand
-      - run: docker compose exec -T video-worker npm run test:e2e -- --runInBand
+      - name: Unit and integration tests
+        timeout-minutes: 4
+        run: docker compose exec -T nestjs-api npm test -- --runInBand --detectOpenHandles
+      - name: End-to-end tests
+        timeout-minutes: 4
+        run: docker compose exec -T video-worker npm run test:e2e -- --runInBand --detectOpenHandles
       - run: docker compose exec -T nestjs-api npx tsc --noEmit
       - run: docker compose exec -T nestjs-api npm run lint
+      - name: Test full-size video
+        if: inputs.validate_large_video || (github.event_name == 'push' && contains(github.event.head_commit.message, '[10 GiB]'))
+        run: |
+          available=$(df -B1 --output=avail /var/lib/docker | tail -1)
+          echo "Docker storage available: ${available} bytes"
+          if (( available < 25769803776 )); then
+            echo "::notice::The full-size video test requires 24 GiB available on the Docker filesystem."
+            exit 0
+          fi
+          docker compose exec -T -e STREAMTUBE_TEST_10_GIB=1 video-worker npm run test:e2e -- --runInBand videos.e2e-spec.ts -t "complete 10 GiB"
       - if: failure()
         run: docker compose logs --no-color
